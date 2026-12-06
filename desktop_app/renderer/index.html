@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WOSB Code</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <div class="brand-mark">⚡</div>
+          <div class="brand-name">WOSB <span>Code</span></div>
+        </div>
+        <button class="icon-btn sidebar-hide-btn" id="toggleSidebarBtn" title="Свернуть панель">◀</button>
+      </div>
+
+      <button class="primary-btn new-chat-btn" id="newChatBtn">+ Новый чат</button>
+
+      <div class="section-label">Рабочая папка</div>
+      <div class="workdir-box">
+        <div class="workdir-path" id="workdirPath" title="Папка не выбрана">Папка не выбрана</div>
+        <button class="ghost-btn" id="chooseFolderBtn">Выбрать папку</button>
+      </div>
+
+      <div class="section-label">Сессии</div>
+      <div class="sessions-list" id="sessionsList">
+        <div class="empty-note">Нет сессий</div>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button class="nav-btn" id="settingsBtn">⚙ Настройки API</button>
+        <div class="muted tiny" id="configStatus">API не настроен</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="showSidebarBtn" title="Показать панель" style="display:none;">☰</button>
+          <div class="chat-title-wrap">
+            <div class="chat-title" id="chatTitle">Новый чат</div>
+            <div class="chat-subtitle" id="chatSubtitle">Локальный агент WOSB</div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="model-pill" title="Модель из настроек">
+            <span class="dot"></span>
+            <span id="modelName">Модель не выбрана</span>
+          </div>
+          <div class="step-pill" id="stepPill">Шаг 0/40</div>
+          <label class="mode-switch" title="Авто-режим: агент сам выполняет разрешённые действия без подтверждения в этой сессии">
+            <input type="checkbox" id="autoModeToggle" />
+            <span class="mode-slider"></span>
+            <span class="mode-label" id="modeLabel">С подтверждением</span>
+          </label>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <section class="chat-pane">
+          <div class="messages" id="messages">
+            <div class="welcome-card">
+              <div class="welcome-title">WOSB Code Desktop</div>
+              <div class="welcome-text">Минималистичный локальный агент в стиле Claude Code / OpenCode. Выберите рабочую папку, настройте API-ключ и дайте задачу.</div>
+              <div class="welcome-hints">
+                <button class="hint" data-prompt="Покажи структуру проекта и кратко объясни, что здесь находится.">Обзор проекта</button>
+                <button class="hint" data-prompt="Найди возможные ошибки в проекте и предложи исправления.">Найти ошибки</button>
+                <button class="hint" data-prompt="Создай файл README.md с описанием проекта.">Создать README</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="composer-wrap">
+            <div class="mention-popover" id="mentionPopover" style="display:none;"></div>
+            <div class="composer">
+              <textarea id="promptInput" rows="1" placeholder="Задайте задачу агенту... Используйте @ для упоминания файла"></textarea>
+              <div class="composer-actions">
+                <button class="ghost-btn small" id="undoBtn" title="Откатить последнее изменение файла">↶ Undo</button>
+                <button class="send-btn" id="sendBtn" title="Отправить">
+                  <span id="sendBtnIcon">➤</span>
+                </button>
+              </div>
+            </div>
+            <div class="composer-meta">
+              <span id="cwdMeta">Рабочая папка: не выбрана</span>
+              <span class="muted">Enter — отправить, Shift+Enter — новая строка</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Settings modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">Настройки API</div>
+          <div class="modal-subtitle">Ключ хранится локально в ~/.wosb_universal_cli.json (как в CLI)</div>
+        </div>
+        <button class="icon-btn" id="closeSettingsBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label">API ключ</label>
+        <input class="field-input" id="apiKeyInput" type="password" placeholder="Вставьте API ключ (OpenAI/Groq/OpenRouter/Anthropic/...)" />
+        <div class="field-row">
+          <button class="ghost-btn" id="detectProviderBtn">Определить провайдера</button>
+          <span class="muted tiny" id="detectStatus"></span>
+        </div>
+
+        <label class="field-label">Провайдер</label>
+        <input class="field-input" id="providerInput" type="text" placeholder="Например: Groq / OpenAI / Custom API" />
+
+        <label class="field-label">API URL (chat/completions)</label>
+        <input class="field-input" id="apiUrlInput" type="text" placeholder="https://..." />
+
+        <label class="field-label">Модель</label>
+        <input class="field-input" id="modelInput" type="text" placeholder="Например: qwen-2.5-coder-32b" />
+
+        <div class="modal-actions">
+          <button class="ghost-btn" id="cancelSettingsBtn">Отмена</button>
+          <button class="primary-btn" id="saveSettingsBtn">Сохранить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

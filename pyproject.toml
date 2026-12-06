@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wosb-code"
+version = "1.0.0"
+description = "Free open-source console coding agent for accessing neural networks through WOSB AI"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "WOSB" }]
+requires-python = ">=3.8"
+dependencies = [
+    "requests",
+    "rich",
+]
+
+[project.urls]
+Homepage = "https://ai.wosb-chat.us.ci"
+Repository = "https://github.com/idrisalibekov90-lang/wosb-code"
+
+[project.scripts]
+wosb = "wosb_code.wosb_code:main"
+wosb-app = "desktop_app.backend.server:main"
+
+[tool.setuptools]
+packages = ["wosb_code", "desktop_app", "desktop_app.backend"]
