@@ -741,6 +741,60 @@
       addSystemMessage(state.autoMode ? 'Авто-режим включён: действия будут выполняться без подтверждения в этой сессии.' : 'Авто-режим выключен: опасные действия требуют подтверждения.');
     });
 
+    // --- MISTER WOSB: привязка к событиям чата ---
+    // Глобальный API маскота уже доступен через window.setWosbMascotState
+    // (подключён в index.html). Привязываем его к событиям интерфейса.
+    function bindMascot() {
+      // Старт чата / открытие сессии — приветствие
+      window.addEventListener('wosb-chat-open', () => {
+        if (typeof window.setWosbMascotState === 'function') {
+          window.setWosbMascotState('privet');
+        }
+      });
+
+      // Отправка сообщения — генерация ответа (kodit)
+      const origSendMessage = sendMessage;
+      window.sendMessage = function () {
+        if (typeof window.setWosbMascotState === 'function') {
+          window.setWosbMascotState('kodit');
+        }
+        return origSendMessage.apply(this, arguments);
+      };
+
+      // Ошибка сети / API — ne_sumel
+      const origToastError = toastError;
+      window.toastError = function (msg) {
+        if (typeof window.setWosbMascotState === 'function') {
+          window.setWosbMascotState('ne_sumel');
+        }
+        return origToastError.apply(this, arguments);
+      };
+
+      // Пустой ввод (Enter без текста) — ругается
+      const origPromptKeydown = promptInput.onkeydown;
+      promptInput.onkeydown = function (e) {
+        if (e.key === 'Enter' && !e.shiftKey && !this.value.trim()) {
+          if (typeof window.setWosbMascotState === 'function') {
+            window.setWosbMascotState('rugaetsya');
+          }
+        }
+        if (typeof origPromptKeydown === 'function') {
+          origPromptKeydown.apply(this, arguments);
+        }
+      };
+
+      // Успешное завершение задачи — ispravil
+      const origHandleDone = handleEvent;
+      window.handleEvent = function (ev, toolCards, getLast, setLast) {
+        if (ev.type === 'done') {
+          if (typeof window.setWosbMascotState === 'function') {
+            window.setWosbMascotState('ispravil');
+          }
+        }
+        return origHandleDone.apply(this, arguments);
+      };
+    }
+
     // sidebar toggle (desktop)
     $('toggleSidebarBtn').addEventListener('click', () => {
       const sb = $('sidebar');
@@ -752,6 +806,8 @@
       $('sidebar').classList.remove('collapsed');
       $('showSidebarBtn').style.display = 'none';
     });
+
+    bindMascot();
 
     bindHintButtons();
   }
