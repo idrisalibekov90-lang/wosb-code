@@ -208,13 +208,14 @@
       0%,100% { transform: translateY(0); }
       50%     { transform: translateY(-4px); }
     }
-    /* Дорожка: плавный бег «туда-сюда» (alternate).
-       0% — правый край поля ввода (scaleX(-1) смотрит влево, бежит влево),
-       100% — левый край поля ввода (scaleX(1) смотрит вправо, разворачивается и бежит обратно).
-       Никогда не выходит за пределы строки «Напишите сообщение...». */
+    /* Дорожка: плавный ПЛОСКИЙ бег «туда-сюда» (alternate).
+       Меняем только позицию по горизонтали (left) и чуть покачиваем по вертикали
+       (translateY), без scaleX/rotate — маскот всегда лицом к пользователю
+       в полную ширину и никогда не сплющивается. */
     @keyframes mw-track-run {
-      0%   { left: calc(100% - 110px); transform: scaleX(-1); }
-      100% { left: 0; transform: scaleX(1); }
+      0%   { left: calc(100% - 110px); transform: translateY(0); }
+      50%  { left: calc(50% - 55px);   transform: translateY(-3px); }
+      100% { left: 0;                  transform: translateY(0); }
     }
     /* Дорожка: одиночный радостный подскок */
     @keyframes mw-jump-once {
@@ -539,8 +540,9 @@
     },
 
     _flip(dir) {
-      // dir = +1 движение вправо (смотрит вправо), -1 влево
-      this._wrap.style.transform = 'scaleX(' + (dir >= 0 ? 1 : -1) + ')';
+      // Плоский бег: никакого зеркалирования/scaleX/rotate —
+      // маскот всегда остаётся лицом к пользователю в полную ширину.
+      this._wrap.style.transform = '';
     },
 
     _placeRight() {
