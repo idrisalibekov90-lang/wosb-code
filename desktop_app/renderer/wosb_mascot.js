@@ -208,14 +208,14 @@
       0%,100% { transform: translateY(0); }
       50%     { transform: translateY(-4px); }
     }
-    /* Дорожка: плавный ПЛОСКИЙ бег «туда-сюда» (alternate).
-       Меняем только позицию по горизонтали (left) и чуть покачиваем по вертикали
-       (translateY), без scaleX/rotate — маскот всегда лицом к пользователю
-       в полную ширину и никогда не сплющивается. */
+    /* Дорожка: плавный ПЛОСКИЙ бег «туда-сюда» — только по горизонтали,
+       строго в границах дорожки (от правого края left: calc(100% - 100px)
+       до левого left: 0), без scaleX/rotate/сплющивания.
+       Сама анимация применяется к контейнеру-бегуну через Web Animations API
+       (см. onSending), чтобы 100% считались от ширины дорожки, а не от хоста. */
     @keyframes mw-track-run {
-      0%   { left: calc(100% - 110px); transform: translateY(0); }
-      50%  { left: calc(50% - 55px);   transform: translateY(-3px); }
-      100% { left: 0;                  transform: translateY(0); }
+      0%   { left: calc(100% - 100px); }
+      100% { left: 0px; }
     }
     /* Дорожка: одиночный радостный подскок */
     @keyframes mw-jump-once {
@@ -264,9 +264,10 @@
     /* privet на дорожке — лёгкое покачивание на месте (без прыжков) */
     :host(.track[data-wosb-state="privet"]) .mw-mascot { animation: mw-idle-sway 2.5s ease-in-out infinite !important; }
     :host(.track[data-wosb-state="privet"]) .mw-body { animation: none !important; }
-    /* kodit на дорожке — плавный бег от правого края поля ввода до левого и обратно */
+    /* kodit на дорожке — плавный бег от правого края поля ввода до левого и обратно.
+       Позицией управляет onSending() через Web Animations API (анимация на .mw-runner),
+       CSS-правило на .mw-stage не используется, чтобы не сплющивать и не гнать за край. */
     :host(.track[data-wosb-state="kodit"]) .mw-mascot { animation: mw-track-bob 0.45s ease-in-out infinite !important; }
-    :host(.track[data-wosb-state="kodit"]) .mw-stage { animation: mw-track-run 1.8s ease-in-out infinite alternate !important; }
     /* ispravil на дорожке — стоит, подскок запускается классом .jumping */
     :host(.track[data-wosb-state="ispravil"]) .mw-mascot { animation: none !important; }
     :host(.track[data-wosb-state="ispravil"]) .mw-body { animation: none !important; }
@@ -467,21 +468,28 @@
     // иначе берём явные переопределения (WOSB_MASCOT_TRACK_LEFT/RIGHT),
     // иначе безопасный дефолт 20px. Дорожка НИКОГДА не заходит на боковую панель.
     function boundsFromInput() {
+      // Явные границы из index.html имеют приоритет:
+      //   сайт WOSB AI — left: 290px, right: 30px;
+      //   WOSB Code desktop — left: 260px, right: 24px.
+      // Это гарантирует, что дорожка лежит строго над полем ввода чата.
+      const ovLeft = window.WOSB_MASCOT_TRACK_LEFT;
+      const ovRight = window.WOSB_MASCOT_TRACK_RIGHT;
+      if ((ovLeft != null && isFinite(ovLeft)) || (ovRight != null && isFinite(ovRight))) {
+        return {
+          left: (ovLeft != null && isFinite(ovLeft)) ? Number(ovLeft) : 20,
+          right: (ovRight != null && isFinite(ovRight)) ? Number(ovRight) : 20
+        };
+      }
+      // Иначе привязываем дорожку к реальному контейнеру поля ввода.
       const el = document.querySelector('textarea[placeholder*="Напишите сообщение" i], textarea[placeholder*="сообщени" i], .input-area, #msgInput');
       if (el && el.getBoundingClientRect) {
         const r = el.getBoundingClientRect();
-        // Привязываем дорожку ровно к ширине контейнера ввода (внутри строки «Напишите сообщение...»)
         return {
           left: Math.max(0, Math.round(r.left + 4)),
           right: Math.max(0, Math.round(window.innerWidth - r.right + 4))
         };
       }
-      const ovLeft = window.WOSB_MASCOT_TRACK_LEFT;
-      const ovRight = window.WOSB_MASCOT_TRACK_RIGHT;
-      return {
-        left: (ovLeft != null && isFinite(ovLeft)) ? Number(ovLeft) : 20,
-        right: (ovRight != null && isFinite(ovRight)) ? Number(ovRight) : 20
-      };
+      return { left: 20, right: 20 };
     }
     function applyBounds() {
       const b = boundsFromInput();
@@ -491,6 +499,7 @@
     applyBounds();
 
     const wrap = document.createElement('div');
+    wrap.className = 'mw-runner';
     wrap.style.cssText =
       'position:absolute;bottom:0;left:0;width:100px;height:75px;' +
       'pointer-events:none;will-change:left,transform;transform-origin:50% 100%;';
@@ -510,6 +519,7 @@
     _wrap: null,
     _el: null,
     _raf: null,
+    _runAnim: null,
     _x: 0,
     _dir: -1,
     _speed: 2.4,
@@ -560,18 +570,43 @@
     },
 
     _startRun() {
+      this._stopAnim();
+      // Основной путь: Web Animations API на контейнере-бегуне.
+      // left считается от ширины дорожки: от правого края calc(100% - 100px)
+      // до левого края 0px и обратно (alternate). Никакого scaleX/rotate.
+      if (this._wrap && typeof this._wrap.animate === 'function') {
+        this._runAnim = this._wrap.animate(
+          [{ left: 'calc(100% - 100px)' }, { left: '0px' }],
+          { duration: 3500, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }
+        );
+        return;
+      }
+      // Запасной вариант для очень старых движков — rAF строго в [0, maxX].
       if (this._running) return;
       this._running = true;
       const tick = () => {
         if (!this._running) return;
         const max = this._maxX();
         this._x += this._speed * this._dir;
-        if (this._x >= max) { this._x = max; this._dir = -1; this._flip(-1); }
-        else if (this._x <= 0) { this._x = 0; this._dir = 1; this._flip(1); }
+        if (this._x >= max) { this._x = max; this._dir = -1; }
+        else if (this._x <= 0) { this._x = 0; this._dir = 1; }
         this._apply();
         this._raf = requestAnimationFrame(tick);
       };
       this._raf = requestAnimationFrame(tick);
+    },
+
+    _stopAnim() {
+      if (this._runAnim) {
+        // Замораживаем текущую позицию, чтобы маскот не телепортировался.
+        try {
+          const cur = window.getComputedStyle(this._wrap).left;
+          if (cur && cur !== 'auto') this._wrap.style.left = cur;
+        } catch (e) {}
+        try { this._runAnim.cancel(); } catch (e) {}
+        this._runAnim = null;
+      }
+      this._stopRun();
     },
 
     _stopRun() {
@@ -585,7 +620,7 @@
     // Открытие чата / покой: стоит справа и покачивается
     onChatOpen() {
       this.init();
-      this._stopRun();
+      this._stopAnim();
       clearTimeout(this._returnTimer);
       this._el.classList.remove('jumping');
       this._el.setState('privet');
@@ -598,17 +633,18 @@
       clearTimeout(this._returnTimer);
       this._el.classList.remove('jumping');
       this._el.setState('kodit');
-      // Стартовая позиция — правый край дорожки (CSS-анимация alternate
-      // сама доводит до левого края и сразу разворачивает обратно).
+      // Стартовая позиция — правый край дорожки (left: calc(100% - 100px)).
+      // Плоская alternate-анимация ведёт до left: 0px и обратно, не выходя за края.
       this._x = this._maxX();
       this._wrap.style.left = this._x + 'px';
       this._wrap.style.transform = '';
+      this._startRun();
     },
 
     // Ответ получен: остановиться, подпрыгнуть 1 раз, через 3с → privet
     onResponseReceived() {
       this.init();
-      this._stopRun();
+      this._stopAnim();
       clearTimeout(this._returnTimer);
       this._el.classList.remove('jumping');
       this._el.setState('ispravil');
@@ -624,7 +660,7 @@
     // Ошибка сети / API: остановиться и грустно замереть
     onNetworkError() {
       this.init();
-      this._stopRun();
+      this._stopAnim();
       clearTimeout(this._returnTimer);
       this._el.classList.remove('jumping');
       this._el.setState('ne_sumel');
@@ -633,7 +669,7 @@
     // Пустой ввод / ругань: сердито дрожит на месте
     onInputError() {
       this.init();
-      this._stopRun();
+      this._stopAnim();
       clearTimeout(this._returnTimer);
       this._el.classList.remove('jumping');
       this._el.setState('rugaetsya');
